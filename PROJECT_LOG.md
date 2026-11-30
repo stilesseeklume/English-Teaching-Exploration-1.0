@@ -1928,6 +1928,13 @@ Dock 原来是半透明毛玻璃（surface 82% + `backdrop-filter`）。点「�
 - 段数封顶 3；无逗号的断点左边至少 6 词；每段至少 5 词，太短的尾巴并回上一段。
 - 结果：131 句候选里只断 48 句、共 100 段（44 句两段、4 句三段），全部逐条人工过目。
 
+### 二稿（同日，老师反馈 u4_rt#11 仍是一句读完）
+
+- 加「同位语」规则：逗号后那一段（到下一个逗号为止）里含谓语动词、或含 that/which/who、或含 `…ed` 词时，允许在逗号处断——覆盖 `… had begun, a quake that even caused damage …` 这种写法。
+- 同时加「切碎回退」闸门：当前段以从句引导词（that/which/who/because…）开头且不足 8 词时，禁止再往下切，避免出现 `that in times of disaster,` 这类半句。
+- 结果：65 句切、136 段（原 48 句/100 段）。u4_rt#11 变三段：`Eleven kilometres directly below the city,` / `one of the most deadly earthquakes of the 20th century had begun,` / `a quake that even caused damage more than 150 kilometres away in Beijing.`
+- 切点实测：0→3.09s、3.09→7.10s、7.10→12.42s，三段各自停住再进留白。
+
 ### 验证
 
 - 数据自检：切点比例与两段文本长度比例偏差均 < 0.18，切点全在 0.05–0.95 之间，无乱序。
