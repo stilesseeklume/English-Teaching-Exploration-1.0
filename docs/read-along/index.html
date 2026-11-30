@@ -238,6 +238,21 @@
   .word-card.read .w-en{color:var(--text-3);}
   .word-card.read .w-zh{color:var(--text-3);opacity:.75;}
 
+  /* ===== 段落选择 ===== */
+  .parabar{display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin:20px 0 0;}
+  .parabar:empty{display:none;}
+  .para-label{font-size:10px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--text-3);margin-right:2px;}
+  .para-chip{font:inherit;font-size:12.5px;line-height:1;padding:7px 12px;border-radius:999px;
+    border:1px solid var(--border);background:var(--surface);color:var(--text-2);cursor:pointer;
+    transition:background .15s,border-color .15s,color .15s;max-width:190px;overflow:hidden;
+    text-overflow:ellipsis;white-space:nowrap;}
+  .para-chip:hover{border-color:var(--accent);color:var(--accent);}
+  .para-chip.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600;}
+  .para-chip.on:hover{color:#fff;opacity:.9;}
+  .text-block.para-off{opacity:.26;filter:grayscale(1);}
+  .text-block.para-off .sent{cursor:pointer;}
+
   /* ===== 早读计划 ===== */
   .plan-entry{display:flex;align-items:center;gap:14px;padding:16px 18px;margin-bottom:24px;background:linear-gradient(135deg,var(--green-bg),var(--accent-bg));border:1px solid var(--green);border-radius:var(--radius);box-shadow:var(--shadow);cursor:pointer;transition:all .2s;}
   .plan-entry:hover{transform:translateX(4px);box-shadow:var(--shadow-lg);}
@@ -436,6 +451,8 @@
     <div class="status-row">
       <span class="status-badge idle" id="statusBadge"><span class="dot"></span><span id="statusText">Ready</span></span>
     </div>
+
+    <div class="parabar" id="paraBar"></div>
 
     <div class="textbook">
       <div class="textbook-title" id="tbTitle"></div>
@@ -1881,6 +1898,8 @@ var PART_CUTS = {"hj":{"12":[0.4349],"19":[0.3309]},"u1_rt":{"6":[0.5438],"7":[0
 
 var state = { view:"shelf", bookId:null, lessonId:null };
 var allSent = [];
+var sentBlock = [];   /* allSent 下标 → 段落序号，-1 = 标题 */
+var paraSel = null;   /* null = 全篇；否则 {段落序号:true} */
 var lastSpeakIdx = -1;
 var echoMode = 'auto';      /* 留白方式：'auto'=跟句长，或 1/2/3 秒 */
 var echoGap = 2;
@@ -2107,6 +2126,8 @@ function renderLesson(){
   document.getElementById('tbSubtitle').textContent = L.tbSubtitle;
 
   allSent = [];
+  sentBlock = [];
+  paraSel = null;
   var titleCount = L.titleSents ? L.titleSents.length : 0;
   var h1 = document.getElementById('lessonTitle');
   h1.classList.add('sent'); h1.dataset.index = 0;
@@ -2116,7 +2137,7 @@ function renderLesson(){
   h2.classList.add('sent'); h2.dataset.index = h2Idx;
   h2.onclick = function(){ onSentenceClick(h2Idx); };
   var srcIdx = 0;
-  if (L.titleSents) L.titleSents.forEach(function(s){ allSent.push(s); srcIdx++; });
+  if (L.titleSents) L.titleSents.forEach(function(s){ sentBlock.push(-1); allSent.push(s); srcIdx++; });
   var passageEl = document.getElementById('passage');
   var transEl = document.getElementById('translation');
   passageEl.innerHTML = '';
@@ -2134,7 +2155,7 @@ function renderLesson(){
     tbT.appendChild(ttT); tbT.appendChild(tpT);
     transEl.appendChild(tbT);
   }
-  L.blocks.forEach(function(blk){
+  L.blocks.forEach(function(blk, bi){
     var div = document.createElement('div');
     div.className = 'text-block';
     if (L.blockStyle === 'profile') {
@@ -2158,6 +2179,7 @@ function renderLesson(){
         for (var k = 0; k < parts.length; k++) {
           var uidx = allSent.length;
           allSent.push({ en: parts[k], zh: (k === 0 ? s.zh : ''), base: srcIdx, part: k, nparts: parts.length, cuts: cuts });
+          sentBlock.push(bi);
           var sspan = document.createElement('span');
           sspan.className = 'sent part';
           sspan.dataset.index = uidx;
@@ -2173,6 +2195,7 @@ function renderLesson(){
       } else {
         var idx = allSent.length;
         allSent.push(s);
+        sentBlock.push(bi);
         var span = document.createElement('span');
         span.className = 'sent';
         span.dataset.index = idx;
@@ -2198,7 +2221,51 @@ function renderLesson(){
     tb.appendChild(tp);
     transEl.appendChild(tb);
   });
+  renderParaBar(L);
   updateStage(0);
+}
+
+/* ================= 段落选择 ================= */
+function nextReadable(i){
+  if (!paraSel) return i;
+  while (i < allSent.length){
+    var b = sentBlock[i];
+    if (b >= 0 && paraSel[b]) return i;
+    i++;
+  }
+  return allSent.length;
+}
+function renderParaBar(L){
+  var bar = document.getElementById('paraBar');
+  if (!bar) return;
+  if (!L || L.type === 'words' || !L.blocks || L.blocks.length < 2) { bar.innerHTML = ''; return; }
+  var h = '<span class="para-label">Paragraphs</span>' +
+    '<button class="para-chip' + (paraSel ? '' : ' on') + '" onclick="selectAllParas()">All</button>';
+  L.blocks.forEach(function(blk, i){
+    var lab = String(blk.label || ('Part ' + (i + 1)));
+    if (lab.length > 16) lab = lab.slice(0, 16) + '…';
+    h += '<button class="para-chip' + (paraSel && paraSel[i] ? ' on' : '') +
+      '" onclick="togglePara(' + i + ')" title="' + escapeHtml(String(blk.label || '')) + '">' +
+      (i + 1) + ' · ' + escapeHtml(lab) + '</button>';
+  });
+  bar.innerHTML = h;
+}
+function togglePara(i){
+  if (!paraSel) paraSel = {};
+  if (paraSel[i]) delete paraSel[i]; else paraSel[i] = true;
+  if (!Object.keys(paraSel).length) paraSel = null;
+  applyParaSel();
+}
+function selectAllParas(){
+  paraSel = null;
+  applyParaSel();
+}
+function applyParaSel(){
+  renderParaBar(currentLesson());
+  var blocks = document.querySelectorAll('#passage .text-block');
+  for (var i = 0; i < blocks.length; i++){
+    blocks[i].classList.toggle('para-off', !!paraSel && !paraSel[i]);
+  }
 }
 
 /* ================= 单词页渲染 ================= */
@@ -2492,7 +2559,7 @@ function handleAudioEnded(){
     var el = document.querySelector('.sent[data-index="' + curIdx + '"]');
     if (el) { el.classList.add('read'); el.classList.remove('active'); }
     if (unitPass < repeatTimes) { unitPass++; speak(curIdx); }
-    else { unitPass = 1; speak(curIdx + 1); }
+    else { unitPass = 1; speak(nextReadable(curIdx + 1)); }
   }, echoTime * 1000);
 }
 audio.onended = function(){ handleAudioEnded(); };
@@ -2978,7 +3045,7 @@ function planLoadCurrent(){
   isReading = true;
   enterFocus();
   updateStatus('reading', 'Playing...');
-  speak(0);
+  speak(nextReadable(0));
 }
 function updatePlanBanner(){
   var it = plan.queue[plan.pos];
@@ -2994,7 +3061,7 @@ function planNext(){
     curIdx = -1;
     resetMarks();
     updatePlanBanner();
-    speak(0);
+    speak(nextReadable(0));
   } else if (plan.pos < plan.queue.length - 1) {
     plan.pos++;
     plan.rep = 1;
@@ -3069,7 +3136,7 @@ window.toggleReading = toggleReading; window.toggleTheme = toggleTheme; window.t
 window.setSpeed = setSpeed; window.onSentenceClick = onSentenceClick;
 window.incFont = incFont; window.decFont = decFont; window.setAccent = setAccent; window.setGender = setGender;
 window.startRecording = startRecording; window.stopRecording = stopRecording; window.toggleLessonComplete = toggleLessonComplete;
-window.startPlan = startPlan; window.planSkip = planSkip; window.togglePlanItem = togglePlanItem; window.changeRep = changeRep; window.exitFocus = exitFocus; window.backToFocus = backToFocus; window.toggleLessonNav = toggleLessonNav;
+window.startPlan = startPlan; window.planSkip = planSkip; window.togglePlanItem = togglePlanItem; window.changeRep = changeRep; window.exitFocus = exitFocus; window.backToFocus = backToFocus; window.toggleLessonNav = toggleLessonNav; window.togglePara = togglePara; window.selectAllParas = selectAllParas;
 var _stageEl = document.getElementById('stage');
 if (_stageEl) _stageEl.addEventListener('click', function(){
   if (isReading && !document.body.classList.contains('focus-mode')) enterFocus();
