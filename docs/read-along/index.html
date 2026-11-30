@@ -266,7 +266,7 @@
   .plan-hero .unit-tag{font-size:11px;font-weight:700;color:var(--green);letter-spacing:0.15em;margin-bottom:10px;text-transform:uppercase;}
   .plan-hero h1{font-family:var(--font-display);font-size:34px;font-weight:400;margin:0 0 8px;}
   .plan-hero .sub{font-size:14px;color:var(--text-3);}
-  .plan-item{display:flex;align-items:center;gap:14px;padding:14px 18px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:10px;transition:all .2s;opacity:.55;}
+  .plan-item{display:flex;align-items:center;flex-wrap:wrap;gap:14px;padding:14px 18px;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow);margin-bottom:10px;transition:all .2s;opacity:.55;}
   .plan-item.on{opacity:1;border-color:var(--green);}
   .plan-check{width:22px;height:22px;border-radius:6px;border:1.5px solid var(--text-3);flex-shrink:0;cursor:pointer;transition:all .15s;}
   .plan-item.on .plan-check{background:var(--green);border-color:var(--green);}
@@ -278,6 +278,15 @@
   .rep-btn{width:28px;height:28px;border-radius:6px;border:1px solid var(--border);background:var(--surface);font:inherit;font-size:15px;font-weight:600;cursor:pointer;color:var(--text-2);display:flex;align-items:center;justify-content:center;}
   .rep-btn:hover{border-color:var(--text-3);color:var(--text);}
   .rep-num{font-weight:700;font-size:14px;min-width:30px;text-align:center;color:var(--text);}
+  .plan-para-btn{flex-shrink:0;font:inherit;font-size:11.5px;padding:6px 11px;border-radius:999px;
+    border:1px solid var(--border);background:var(--surface);color:var(--text-3);cursor:pointer;
+    white-space:nowrap;transition:all .15s;}
+  .plan-para-btn:hover{border-color:var(--text-3);color:var(--text-2);}
+  .plan-para-btn.on{border-color:var(--accent);color:var(--accent);background:var(--accent-bg);font-weight:600;}
+  .plan-para-panel{flex-basis:100%;display:none;margin-top:2px;padding-top:12px;
+    border-top:1px dashed var(--border);}
+  .plan-para-panel.open{display:block;}
+  .plan-para-panel .para-label{margin-right:6px;}
   .plan-footer{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-top:24px;padding-top:20px;border-top:1px solid var(--border);flex-wrap:wrap;}
   .plan-est{font-size:13px;color:var(--text-2);}
   .plan-est strong{color:var(--green);font-size:16px;}
@@ -2942,6 +2951,8 @@ function showPlan(bookId){
       var s = (saved && saved.items && saved.items[lid]) || null;
       var on = !!(s && s.on);
       var rep = (s && s.rep) ? s.rep : 1;
+      var L = LESSONS[lid];
+      var canPick = !!(L && L.type !== 'words' && L.blocks && L.blocks.length >= 2);
       var div = document.createElement('div');
       div.className = 'plan-item' + (on ? ' on' : '');
       div.dataset.id = it.id;
@@ -2950,20 +2961,77 @@ function showPlan(bookId){
           '<div class="plan-item-title">' + it.title + '</div>' +
           '<div class="plan-item-meta">' + it.meta + '</div>' +
         '</div>' +
+        (canPick ? '<button class="plan-para-btn">全篇</button>' : '') +
         '<div class="plan-reps">' +
           '<button class="rep-btn" data-d="-1">−</button>' +
           '<span class="rep-num">' + rep + '×</span>' +
           '<button class="rep-btn" data-d="1">+</button>' +
-        '</div>';
+        '</div>' +
+        (canPick ? '<div class="plan-para-panel"></div>' : '');
       div.querySelector('.plan-check').onclick = function(ev){ ev.stopPropagation(); togglePlanItem(div); };
       div.querySelector('[data-d="-1"]').onclick = function(ev){ ev.stopPropagation(); changeRep(div, -1); };
       div.querySelector('[data-d="1"]').onclick = function(ev){ ev.stopPropagation(); changeRep(div, 1); };
+      if (canPick) {
+        var panel = div.querySelector('.plan-para-panel');
+        var pbtn = div.querySelector('.plan-para-btn');
+        setPlanItemParas(div, (s && s.paras) ? s.paras : null);
+        pbtn.onclick = function(ev){
+          ev.stopPropagation();
+          panel.classList.toggle('open');
+          if (panel.classList.contains('open')) renderPlanParaPanel(panel, div);
+        };
+      }
       box.appendChild(div);
     });
   });
   renderPlanQueue();
   updatePlanEst();
   showView('view-plan');
+}
+/* ===== 计划里预设段落 ===== */
+function getPlanItemParas(div){
+  var v = div.dataset.paras;
+  if (!v) return null;
+  var a = v.split(',').filter(function(x){ return x !== ''; }).map(Number);
+  return a.length ? a : null;
+}
+function setPlanItemParas(div, arr){
+  arr = (arr && arr.length) ? arr.slice().sort(function(a, b){ return a - b; }) : null;
+  div.dataset.paras = arr ? arr.join(',') : '';
+  var btn = div.querySelector('.plan-para-btn');
+  var L = LESSONS[div.dataset.id];
+  if (btn && L && L.blocks){
+    btn.textContent = arr ? ('段落 ' + arr.length + '/' + L.blocks.length) : '全篇';
+    btn.classList.toggle('on', !!arr);
+  }
+}
+function renderPlanParaPanel(panel, div){
+  var L = LESSONS[div.dataset.id];
+  if (!L || !L.blocks) return;
+  var cur = getPlanItemParas(div);
+  var h = '<span class="para-label">Paragraphs</span>' +
+    '<button class="para-chip' + (cur ? '' : ' on') + '" data-p="-1">全篇</button>';
+  L.blocks.forEach(function(blk, i){
+    var lab = String(blk.label || ('Part ' + (i + 1)));
+    if (lab.length > 14) lab = lab.slice(0, 14) + '…';
+    h += '<button class="para-chip' + (cur && cur.indexOf(i) >= 0 ? ' on' : '') +
+      '" data-p="' + i + '" title="' + escapeHtml(String(blk.label || '')) + '">' +
+      (i + 1) + ' · ' + escapeHtml(lab) + '</button>';
+  });
+  panel.innerHTML = h;
+  panel.querySelectorAll('[data-p]').forEach(function(btn){
+    btn.onclick = function(ev){
+      ev.stopPropagation();
+      var i = parseInt(btn.dataset.p, 10);
+      var arr = getPlanItemParas(div) || [];
+      if (i < 0) arr = [];
+      else arr = arr.indexOf(i) >= 0 ? arr.filter(function(x){ return x !== i; }) : arr.concat([i]);
+      setPlanItemParas(div, arr);
+      renderPlanParaPanel(panel, div);
+      savePlanSel();
+      updatePlanEst();
+    };
+  });
 }
 function togglePlanItem(div){
   var on = !div.classList.contains('on');
@@ -2993,7 +3061,7 @@ function changeRep(div, d){
 function savePlanSel(){
   var sel = { items:{}, order: planOrder.slice() };
   document.querySelectorAll('.plan-item').forEach(function(div){
-    sel.items[div.dataset.id] = { on: div.classList.contains('on'), rep: parseInt(div.querySelector('.rep-num').textContent) || 1 };
+    sel.items[div.dataset.id] = { on: div.classList.contains('on'), rep: parseInt(div.querySelector('.rep-num').textContent) || 1, paras: getPlanItemParas(div) };
   });
   try { localStorage.setItem('morningPlan2', JSON.stringify(sel)); } catch(e){}
 }
@@ -3006,7 +3074,15 @@ function updatePlanEst(){
     if (!it) { n--; return; }
     var div = document.querySelector('.plan-item[data-id="' + id + '"]');
     var rep = div ? (parseInt(div.querySelector('.rep-num').textContent) || 1) : 1;
-    sec += (it.type === 'words' ? it.count * 3.5 : it.count * 8.5) * rep;
+    var cnt = it.count;
+    var paras = div ? getPlanItemParas(div) : null;
+    if (paras && LESSONS[id] && LESSONS[id].blocks){
+      cnt = paras.reduce(function(n, i){
+        var b = LESSONS[id].blocks[i];
+        return n + (b ? b.sentences.length : 0);
+      }, 0);
+    }
+    sec += (it.type === 'words' ? cnt * 3.5 : cnt * 8.5) * rep;
   });
   var est = document.getElementById('planEst');
   est.innerHTML = n ? '~ <strong>' + Math.max(1, Math.round(sec / 60)) + '</strong> min · ' + n + ' item(s)' : 'Nothing selected yet';
@@ -3017,7 +3093,7 @@ function startPlan(){
   planOrder.forEach(function(id){
     var div = document.querySelector('.plan-item[data-id="' + id + '"]');
     var rep = div ? (parseInt(div.querySelector('.rep-num').textContent) || 1) : 1;
-    queue.push({ id: id, type: (LESSONS[id] && LESSONS[id].type === 'words') ? 'words' : 'lesson', repeats: rep });
+    queue.push({ id: id, type: (LESSONS[id] && LESSONS[id].type === 'words') ? 'words' : 'lesson', repeats: rep, paras: div ? getPlanItemParas(div) : null });
   });
   savePlanSel();
   plan = { running:true, done:false, bookId:state.bookId, queue:queue, pos:0, rep:1 };
@@ -3036,6 +3112,12 @@ function planLoadCurrent(){
   document.body.classList.remove('show-trans');
   document.getElementById('transBtn').textContent = 'Show Translation';
   renderLesson();
+  if (it.paras && it.paras.length){
+    var _po = {};
+    it.paras.forEach(function(i){ _po[i] = true; });
+    paraSel = _po;
+    applyParaSel();
+  }
   updateProgress();
   var banner = document.getElementById('planBanner');
   banner.classList.add('show');

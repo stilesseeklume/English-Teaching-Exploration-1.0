@@ -2471,4 +2471,27 @@ Dock 原来是半透明毛玻璃（surface 82% + `backdrop-filter`）。点「�
 
 ---
 
+## 2026-11-30 · 早读计划可预选段落
+
+### 原因
+
+- 上一条只能开播后选段落；老师希望排计划时就定好每篇读哪几段，开播直接按预设走。
+
+### 改法
+
+- Morning Plan 每个课文条目右侧加「全篇 / 段落 n/m」按钮（单词课不显示），点开是段落勾选面板，复用播放页的 `.para-chip` 样式。
+- 选择存在条目上（`div.dataset.paras`），随 `morningPlan2` 一起落 localStorage；`startPlan()` 把 `paras` 带进队列项。
+- `planLoadCurrent()` 在 `renderLesson()` 之后把队列项的 `paras` 还原成 `paraSel` 并 `applyParaSel()`，开播即按预设播放；连播下一轮沿用，切下一篇按各自预设。
+- 预计时长 `updatePlanEst()` 改按所选段落的句数计，不再按整篇。
+
+### 验证
+
+- Playwright（本机 Chrome，1280×950）：计划页按钮初始「全篇」→ 展开面板 → 选第 2 段 → 按钮变「段落 1/6」→ 勾选开播 → `paraSel={"1":true}`、其余 5 段 `.para-off` → 回计划页仍是「段落 1/6」。无 JS 报错。
+
+### 状态
+
+- 已提交并推送，GitHub Pages 发布。
+
+---
+
 *此日志随项目推进持续更新。最后更新：2026-11-30*
