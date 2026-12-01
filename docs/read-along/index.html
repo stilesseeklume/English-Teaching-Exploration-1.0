@@ -1914,8 +1914,7 @@ var echoMode = 'auto';      /* 留白方式：'auto'=跟句长，或 1/2/3 秒 *
 var echoGap = 2;
 var repeatTimes = 1;        /* 同一句连读遍数 */
 var unitPass = 1;
-var partRange = null;       /* 当前段的音频起止（秒） */
-var lastUnitDur = 0;        /* 当前段实际时长 */
+var lastUnitDur = 0;        /* 当前段实际时长（留白用） */
 try {
   var _em = localStorage.getItem('echoMode'); if (_em) echoMode = _em;
   var _rt = parseInt(localStorage.getItem('repeatTimes') || '1', 10); if (_rt > 0) repeatTimes = _rt;
@@ -2317,26 +2316,17 @@ function getAudioFile(idx){
     var wdir = state.lessonId === 'words' ? 'wu_words' : state.lessonId;
     return 'audio/' + wdir + '/' + accent + '_' + gender + '/word_' + String(s.w).padStart(2,'0') + '.mp3?v=4';
   }
-  var base = (allSent[idx] && allSent[idx].base !== undefined) ? allSent[idx].base : idx;
+  var U = allSent[idx] || {};
+  var base = (U.base !== undefined) ? U.base : idx;
   var tn = currentLesson().titleSents ? currentLesson().titleSents.length : 0;
-  var name = base < tn ? 'title_' + String(base).padStart(2,'0') : 'sent_' + String(base - tn).padStart(2,'0');
+  var name;
+  if ((U.nparts || 1) > 1) {
+    /* 长句分段：每段是独立音频文件，不再靠 seek 定位 */
+    name = 'part_' + String(base).padStart(2,'0') + '_' + U.part;
+  } else {
+    name = base < tn ? 'title_' + String(base).padStart(2,'0') : 'sent_' + String(base - tn).padStart(2,'0');
+  }
   return 'audio/' + state.lessonId + '/' + accent + '_' + gender + '/' + name + '.mp3?v=4';
-}
-
-/* 计算当前段的音频起止（长句按词边界比例切） */
-function unitRange(idx){
-  var u = allSent[idx] || {};
-  var n = u.nparts || 1;
-  if (n <= 1) return null;
-  var d = audio.duration;
-  if (!isFinite(d) || d <= 0) return null;
-  var LEAD = 0.3;
-  var speech = Math.max(0.2, d - LEAD);
-  var cuts = u.cuts || [];
-  var t0 = (u.part === 0) ? 0 : LEAD + cuts[u.part - 1] * speech;
-  var t1 = (u.part === n - 1) ? d : LEAD + cuts[u.part] * speech;
-  if (!(t1 > t0)) return null;
-  return { start: t0, end: t1 };
 }
 
 function setEchoGap(v){
@@ -2459,46 +2449,7 @@ function startSentenceAudio(idx, token){
     audioPhase = 'playing';
     audio.playbackRate = speed;
     updateStatus('reading', statusText(idx));
-    function refreshRange(){
-      partRange = unitRange(idx);
-      if (partRange) lastUnitDur = partRange.end - partRange.start;
-      return partRange;
-    }
-    refreshRange();
-    lastUnitDur = lastUnitDur || (isFinite(audio.duration) ? audio.duration : 3);
-    /* 分段句：canplay 后立刻 seek 会被浏览器丢弃，需稍等再定位 */
-    function startPlay(){
-      if (!isReading || token !== audioPlayToken || idx !== curIdx) return;
-      if (!partRange) refreshRange();
-      var u = allSent[idx] || {};
-      /* 时长还没拿到（begin 由超时定时器触发时容易遇到）：等 loadedmetadata 再算断点 */
-      if (!partRange && (u.nparts || 1) > 1) {
-        var waited = 0;
-        var tick = setInterval(function(){
-          if (!isReading || token !== audioPlayToken || idx !== curIdx) { clearInterval(tick); return; }
-          waited += 100;
-          if (refreshRange()) { clearInterval(tick); doSeek(); return; }
-          if (waited >= 1500) { clearInterval(tick); audio.play().catch(function(e){ handleAudioFailure(idx, token, e); }); }
-        }, 100);
-        return;
-      }
-      doSeek();
-    }
-    function doSeek(){
-      if (!isReading || token !== audioPlayToken || idx !== curIdx) return;
-      if (!partRange) { audio.play().catch(function(e){ handleAudioFailure(idx, token, e); }); return; }
-      var target = partRange.start, tries = 0;
-      (function attempt(){
-        if (!isReading || token !== audioPlayToken || idx !== curIdx) return;
-        audio.currentTime = target;
-        setTimeout(function(){
-          if (!isReading || token !== audioPlayToken || idx !== curIdx) return;
-          if (Math.abs(audio.currentTime - target) > 0.2 && tries < 5) { tries++; attempt(); return; }
-          audio.play().catch(function(e){ handleAudioFailure(idx, token, e); });
-        }, 80);
-      })();
-    }
-    if (partRange) setTimeout(startPlay, 130); else startPlay();
+    audio.play().catch(function(e){ handleAudioFailure(idx, token, e); });
   }
   audio.addEventListener('canplay', scheduleBegin);
   audioReadyTimer = setTimeout(scheduleBegin, AUDIO_READY_TIMEOUT_MS);
@@ -2523,14 +2474,6 @@ function handleAudioFailure(idx, token, error){
   document.getElementById('startBtn').textContent = 'Resume';
   updateStatus('idle', 'Audio failed — click Resume');
 }
-audio.ontimeupdate = function(){
-  if (audioPhase !== 'playing' || !partRange) return;
-  if (audio.currentTime >= partRange.end - 0.03) {
-    audio.pause();
-    partRange = null;
-    handleAudioEnded();
-  }
-};
 function handleAudioEnded(){
   if (!isReading) return;
   if (audioPhase === 'warmup') {
