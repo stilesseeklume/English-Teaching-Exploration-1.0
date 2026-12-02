@@ -2550,4 +2550,28 @@ Dock 原来是半透明毛玻璃（surface 82% + `backdrop-filter`）。点「�
 
 ---
 
+## 2026-12-02 · Shadow Reading 下线
+
+### 原因
+
+- 决定暂停 Shadow Reading（跟读/早读）功能，先把它从对外入口撤掉。
+
+### 改法
+
+- `docs/index.html`：删除三处入口——头部「开始学习」、主视觉「开始 Shadow Reading」、模块列表里的 Shadow Reading 卡片；主视觉第一颗按钮改为「课本语法」。
+- `docs/read-along/index.html`：页面顶部加一段 offline 区块（样式 + 提示卡 + 一行加 `is-offline` 的脚本），直接访问该地址只显示「Shadow Reading 已下线 / 回到首页」，原功能代码与音频全部原样保留。
+- 恢复方式：删掉该文件里标注的 offline 区块，并把三处入口加回首页。
+
+### 验证
+
+- 首页：正文不再出现 “Shadow Reading”，按钮与卡片只剩 课本语法 / 阅读课 / 口译笔记法。
+- `read-along/index.html`：`body.is-offline` 生效，页面只显示下线提示，“回到首页”可点。
+- 工作区里未提交的长句切分改动已全部丢弃，仓库回到 `6831f35` 的干净状态。
+
+### 状态
+
+- 已提交并推送，GitHub Pages 发布。
+
+---
+
 *此日志随项目推进持续更新。最后更新：2026-12-02*

@@ -350,6 +350,25 @@
 <link rel="stylesheet" href="../shared/ui/dock.css">
 </head>
 <body>
+<!-- ===== Shadow Reading 已下线（2026-12-02）。如需恢复：删掉本段 offline 区块即可 ===== -->
+<style>
+  body.is-offline > *:not(#offlineNotice):not(style):not(script){display:none !important;}
+  #offlineNotice{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;
+    padding:24px;background:var(--bg);color:var(--text);text-align:center;}
+  #offlineNotice .box{max-width:460px;}
+  #offlineNotice h1{font-family:'Instrument Serif',Georgia,serif;font-size:30px;font-weight:400;margin:0 0 12px;}
+  #offlineNotice p{margin:0 0 24px;color:var(--text-2);font-size:15px;line-height:1.8;}
+  #offlineNotice a{display:inline-block;padding:11px 24px;border-radius:999px;background:var(--accent);
+    color:#fff;text-decoration:none;font-size:14px;font-weight:600;}
+</style>
+<div id="offlineNotice">
+  <div class="box">
+    <h1>Shadow Reading 已下线</h1>
+    <p>这个功能暂时收起来了，正在重新打磨。<br>课本语法、阅读课与口译笔记法仍可正常使用。</p>
+    <a href="../">回到首页</a>
+  </div>
+</div>
+<script>document.body.classList.add('is-offline');</script>
 <header>
   <a class="back-link" id="backLink"><span>←</span><span id="backLabel">Back</span></a>
   <div class="logo-text">Seeklume</div>
