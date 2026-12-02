@@ -122,6 +122,15 @@
   .stage-trio{display:flex;flex-direction:column;align-items:center;gap:18px;max-width:960px;}
   .stage-prev,.stage-next{color:var(--text-3);font-size:clamp(13px,1.7vw,17px);line-height:1.55;text-align:center;word-break:break-word;}
   .stage-cur{font-family:var(--font-display);color:var(--accent);line-height:1.4;word-break:break-word;font-size:var(--sent-size,38px);font-weight:600;text-align:center;}
+  .stage-para{max-width:1040px;text-align:left;font-family:var(--font-display);
+    font-size:var(--para-size,26px);line-height:1.6;color:var(--text-2);word-break:break-word;}
+  .stage-plabel{display:block;font-family:var(--font-body);font-size:12px;font-weight:700;
+    letter-spacing:.16em;text-transform:uppercase;color:var(--text-3);margin-bottom:8px;}
+  .stage-para .sp{transition:color .18s,background .18s;border-radius:4px;}
+  .stage-para .sp.done{color:var(--text-3);}
+  .stage-para .sp.on{color:var(--accent);font-weight:600;background:var(--accent-bg);
+    box-shadow:0 0 0 4px var(--accent-bg);}
+  body.focus-mode .stage-para{font-size:calc(var(--para-size,26px) * 1.4);}
   .stage-word{font-family:var(--font-display);font-size:56px;font-weight:600;color:var(--text);line-height:1.2;word-break:break-word;}
   .stage-word.long{font-size:44px;}
   .stage-meaning{font-size:19px;color:var(--text-2);margin-top:10px;font-weight:500;line-height:1.5;}
@@ -2379,21 +2388,41 @@ function updateStage(idx){
            (s.ipa ? '<div class="stage-ipa">' + escapeHtml(s.ipa) + '</div>' : '') +
            '<div class="stage-meaning">' + escapeHtml(s.zh) + '</div></div>';
   } else {
-    var prev = idx > 0 ? allSent[idx - 1].en : '';
-    var next = idx < allSent.length - 1 ? allSent[idx + 1].en : '';
-    var t = allSent[idx].en;
-    var len = t.length;
-    var size = 38;
-    if (len > 34) size = 32;
-    if (len > 56) size = 27;
-    if (len > 84) size = 23;
-    if (len > 120) size = 20;
-    if (len > 170) size = 17;
-    html = '<div class="stage-anim stage-trio">' +
-      (prev ? '<div class="stage-prev">' + escapeHtml(prev) + '</div>' : '') +
-      '<div class="stage-cur" style="--sent-size:' + size + 'px">' + escapeHtml(t) + '</div>' +
-      (next ? '<div class="stage-next">' + escapeHtml(next) + '</div>' : '') +
-      '</div>';
+    var bi = sentBlock[idx];
+    if (bi === undefined || bi < 0) {
+      /* 标题句单独显示 */
+      var t0 = allSent[idx].en, sz = 32;
+      if (t0.length > 56) sz = 27;
+      if (t0.length > 84) sz = 23;
+      html = '<div class="stage-anim"><div class="stage-cur" style="--sent-size:' + sz + 'px">' + escapeHtml(t0) + '</div></div>';
+    } else {
+      /* 整段显示，当前句提亮 */
+      var start = sentBlock.indexOf(bi), end = sentBlock.lastIndexOf(bi) + 1;
+      var pieces = '', total = 0;
+      for (var i = start; i < end; i++) {
+        var u = allSent[i];
+        if ((u.nparts || 1) > 1 && u.part > 0) continue;
+        var text = '', on = false;
+        if ((u.nparts || 1) > 1) {
+          for (var k = 0; k < u.nparts; k++) text += (k ? ' ' : '') + allSent[i + k].en;
+          on = (idx >= i && idx < i + u.nparts);
+        } else {
+          text = u.en;
+          on = (i === idx);
+        }
+        total += text.length;
+        var cls = on ? ' on' : (i < idx ? ' done' : '');
+        pieces += '<span class="sp' + cls + '">' + escapeHtml(text) + '</span> ';
+      }
+      var psize = 28;
+      if (total > 240) psize = 25;
+      if (total > 340) psize = 22;
+      if (total > 460) psize = 19;
+      var lab = (L.blocks[bi] && L.blocks[bi].label) ? L.blocks[bi].label : '';
+      html = '<div class="stage-anim stage-para" style="--para-size:' + psize + 'px">' +
+        (lab ? '<span class="stage-plabel">' + escapeHtml(lab) + '</span>' : '') +
+        pieces + '</div>';
+    }
   }
   box.innerHTML = html;
 }
@@ -2704,10 +2733,16 @@ function updateProgress(){
   var pct = allSent.length ? ((curIdx + 1) / allSent.length) * 100 : 0;
   document.getElementById('progressFill').style.width = pct + '%';
 }
+function isReadable(i){
+  if (!paraSel) return true;
+  var b = sentBlock[i];
+  return b >= 0 && !!paraSel[b];
+}
 function highlightSent(idx){
   document.querySelectorAll('.sent').forEach(function(s){
     s.classList.remove('active');
-    if (parseInt(s.dataset.index) < idx) s.classList.add('read');
+    var si = parseInt(s.dataset.index);
+    if (si < idx && isReadable(si)) s.classList.add('read');
     else s.classList.remove('read');
   });
   if (idx >= 0 && idx < allSent.length) {
