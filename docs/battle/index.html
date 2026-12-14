@@ -1,0 +1,644 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>单词大战 · Word Battle</title>
+<style>
+  :root{
+    --paper:#F6F3EA; --ink:#1C1C1A; --muted:#8A8474; --line:#DCD8C9; --card:#FFFDF8;
+    --p1:#5A7A56; --p1-soft:#E8EEE3;
+    --p2:#AE5E35; --p2-soft:#F7E8DE;
+    --ok:#3E7A4B; --ok-soft:#EAF2E8;
+    --bad:#B33F2E; --bad-soft:#F9E7E2;
+  }
+  *{box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;}
+  body{
+    background:var(--paper); color:var(--ink);
+    font-family:"Helvetica Neue",Arial,"PingFang SC",sans-serif;
+    user-select:none; -webkit-user-select:none; -webkit-touch-callout:none;
+    overflow:hidden;
+  }
+  button{font:inherit; color:inherit; border:0; background:none; cursor:pointer;}
+  .screen{display:none; height:100%;}
+  .screen.on{display:flex;}
+
+  /* ---------- 顶部工具条 ---------- */
+  .topbar{
+    position:absolute; bottom:14px; right:18px; display:flex; gap:8px; z-index:5;
+  }
+  .tiny{
+    font-size:12px; letter-spacing:.06em; color:var(--muted);
+    border:1px solid var(--line); border-radius:999px; padding:5px 13px;
+    background:rgba(255,253,248,.86);
+  }
+  .tiny:active{color:var(--ink); border-color:#C3BFAE;}
+
+  /* ---------- 开局页 ---------- */
+  #setup{flex-direction:column; align-items:center; justify-content:center; padding:28px 28px 72px; gap:26px;}
+  .brand{text-align:center;}
+  .brand h1{
+    font-family:Georgia,"Times New Roman",serif; font-weight:400;
+    font-size:clamp(34px,4.2vw,62px); letter-spacing:.02em;
+  }
+  .brand p{margin-top:10px; font-size:clamp(13px,1.1vw,16px); letter-spacing:.3em;
+    text-transform:uppercase; color:var(--muted);}
+  .pick{width:min(92vw,940px); border-top:1px solid var(--line); border-bottom:1px solid var(--line);
+    padding:22px 0; display:flex; flex-direction:column; gap:16px; align-items:center;}
+  .pick .lab{font-size:14px; letter-spacing:.18em; color:var(--muted);}
+  .sets{display:flex; gap:12px; flex-wrap:wrap; justify-content:center;}
+  .setbtn{
+    min-width:150px; padding:16px 22px; border:1px solid var(--line); border-radius:10px;
+    background:var(--card); font-size:17px; letter-spacing:.02em; transition:.18s;
+  }
+  .setbtn small{display:block; margin-top:6px; font-size:12px; color:var(--muted); letter-spacing:.06em;}
+  .setbtn.sel{border-color:var(--ink); box-shadow:inset 0 0 0 1px var(--ink);}
+  .rules{font-size:15px; line-height:2; color:#55564B; text-align:center; max-width:760px;}
+  .rules b{color:var(--ink); font-weight:500;}
+  .start{
+    padding:18px 64px; border-radius:999px; background:var(--ink); color:var(--paper);
+    font-size:20px; letter-spacing:.16em; transition:.18s;
+  }
+  .start:active{transform:translateY(1px); opacity:.9;}
+
+  /* ---------- 对战页 ---------- */
+  #game{flex-direction:column; padding:0;}
+  .hud{
+    display:grid; grid-template-columns:1fr auto 1fr; align-items:center;
+    padding:16px 30px 12px; gap:20px;
+  }
+  .pl{display:flex; align-items:baseline; gap:14px;}
+  .pl.r{justify-content:flex-end;}
+  .pname{
+    font-size:15px; letter-spacing:.18em; padding:5px 14px; border-radius:999px;
+    border:1px solid currentColor;
+  }
+  .p1 .pname{color:var(--p1);} .p2 .pname{color:var(--p2);}
+  .pscore{font-family:Georgia,serif; font-size:clamp(30px,3vw,50px); line-height:1;
+    font-variant-numeric:tabular-nums;}
+  .mid{text-align:center; min-width:220px;}
+  .qno{font-size:14px; letter-spacing:.16em; color:var(--muted);}
+  .mid .row{display:flex; align-items:baseline; justify-content:center; gap:12px;}
+  .secs{font-family:Georgia,serif; font-size:15px; color:var(--muted); min-width:30px; text-align:left;
+    font-variant-numeric:tabular-nums;}
+  .timer{margin-top:8px; height:8px; width:240px; background:var(--line); border-radius:999px; overflow:hidden;}
+  .timer i{display:block; height:100%; width:100%; background:var(--ink); border-radius:999px;
+    transition:background .2s;}
+  .timer.low i{background:var(--bad);}
+
+  .prompt{
+    padding:6px 30px 18px; display:flex; flex-direction:column; align-items:center;
+    gap:8px; text-align:center;
+  }
+  .ptype{font-size:13px; letter-spacing:.22em; text-transform:uppercase; color:var(--muted);}
+  .ptext{
+    font-family:Georgia,"Times New Roman","PingFang SC",serif;
+    font-size:clamp(34px,4.6vw,70px); line-height:1.2; max-width:92vw; word-break:break-word;
+  }
+  .psub{font-size:clamp(15px,1.4vw,20px); color:var(--muted); letter-spacing:.06em; min-height:1.5em;}
+
+  .arena{
+    flex:1; display:grid; grid-template-columns:1fr 1fr; gap:20px;
+    padding:0 30px 58px; min-height:0;
+  }
+  .side{
+    display:grid; grid-template-rows:repeat(4,1fr); gap:12px;
+    border-radius:14px; padding:14px; min-height:0;
+  }
+  .side.a{border:2px solid var(--p1); background:var(--p1-soft);}
+  .side.b{border:2px solid var(--p2); background:var(--p2-soft);}
+  .opt{
+    display:flex; align-items:center; gap:16px; width:100%; min-height:0;
+    padding:10px 22px; border:1px solid var(--line); border-radius:10px;
+    background:var(--card); text-align:left; transition:.12s;
+  }
+  .opt .ltr{
+    flex:none; width:34px; height:34px; border-radius:50%; border:1px solid var(--line);
+    display:flex; align-items:center; justify-content:center;
+    font-size:14px; color:var(--muted);
+  }
+  .opt .txt{
+    font-family:Georgia,"Times New Roman","PingFang SC",serif;
+    font-size:clamp(19px,2vw,33px); line-height:1.25;
+  }
+  .side.a .opt:active{border-color:var(--p1);}
+  .side.b .opt:active{border-color:var(--p2);}
+  .opt.off{opacity:.32; text-decoration:line-through;}
+  .opt.hit{border:2px solid var(--ok); background:var(--ok-soft);}
+  .opt.hit .ltr{border-color:var(--ok); color:var(--ok);}
+  .side.hold{opacity:.9;}
+
+  .flash{
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(.9);
+    font-size:clamp(26px,3vw,46px); font-family:Georgia,serif; letter-spacing:.04em;
+    padding:14px 34px; border-radius:999px; background:var(--ink); color:var(--paper);
+    opacity:0; pointer-events:none; transition:opacity .18s, transform .18s; white-space:nowrap;
+  }
+  .flash.on{opacity:1; transform:translate(-50%,-50%) scale(1);}
+
+  /* ---------- 结算页 ---------- */
+  #result{flex-direction:column; align-items:center; justify-content:center; padding:28px 28px 72px; gap:20px;}
+  .winner{font-family:Georgia,serif; font-size:clamp(30px,3.6vw,54px);}
+  .final{display:flex; align-items:center; gap:36px;}
+  .fscore{text-align:center;}
+  .fscore .n{font-size:14px; letter-spacing:.18em; color:var(--muted);}
+  .fscore .v{font-family:Georgia,serif; font-size:clamp(48px,6vw,96px); line-height:1.1;
+    font-variant-numeric:tabular-nums;}
+  .fscore.a .v{color:var(--p1);} .fscore.b .v{color:var(--p2);}
+  .final .vs{font-size:14px; letter-spacing:.2em; color:var(--muted);}
+  .review{
+    width:min(94vw,1000px); max-height:38vh; overflow:auto; border:1px solid var(--line);
+    border-radius:12px; background:var(--card); padding:18px 22px;
+  }
+  .review h3{font-size:14px; letter-spacing:.18em; color:var(--muted); font-weight:400;
+    margin-bottom:12px; text-transform:uppercase;}
+  .review ul{list-style:none; display:flex; flex-direction:column; gap:7px;}
+  .review li{display:flex; gap:18px; align-items:baseline; font-size:17px; line-height:1.5;}
+  .review .zh{color:#55564B; flex:none; width:min(30vw,270px);}
+  .review .en{font-family:Georgia,serif; font-size:18px; flex:1;}
+  .review .who{font-size:12px; letter-spacing:.1em; color:var(--muted); flex:none;}
+  .review .none{font-size:16px; color:var(--muted);}
+  .acts{display:flex; gap:14px; flex-wrap:wrap; justify-content:center;}
+  .acts button{padding:14px 36px; border-radius:999px; border:1px solid var(--line);
+    background:var(--card); font-size:17px; letter-spacing:.06em;}
+  .acts button.primary{background:var(--ink); color:var(--paper); border-color:var(--ink);}
+
+  @media (max-width:820px){
+    .hud{padding:12px 16px 8px; gap:8px;}
+    .arena{gap:10px; padding:0 12px 16px;}
+    .opt{padding:8px 12px; gap:10px;}
+    .timer{width:140px;}
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <button class="tiny" id="muteBtn">音效 · 开</button>
+  <button class="tiny" id="fullBtn">全屏</button>
+</div>
+
+<!-- 开局 -->
+<section class="screen on" id="setup">
+  <div class="brand">
+    <h1>Word Battle</h1>
+    <p>单词大战 · 必修一 Unit 5</p>
+  </div>
+
+  <div class="pick">
+    <div class="lab">选择卡组</div>
+    <div class="sets" id="sets"></div>
+  </div>
+
+  <div class="rules">
+    每局 <b>12 题</b>，每题 <b>8 秒</b>｜答对 <b>+10</b>，点错 <b>−5</b> 且该选项变灰，可继续选<br>
+    先点对的一边得分，题目随即结束
+  </div>
+
+  <button class="start" id="startBtn">开始对战</button>
+</section>
+
+<!-- 对战 -->
+<section class="screen" id="game">
+  <div class="hud">
+    <div class="pl a p1"><span class="pname">玩家 1</span><span class="pscore" id="score1">0</span></div>
+    <div class="mid">
+      <div class="row"><span class="qno" id="qno">第 1 / 12 题</span><span class="secs" id="secs">8s</span></div>
+      <div class="timer" id="timer"><i id="bar"></i></div>
+    </div>
+    <div class="pl r b p2"><span class="pscore" id="score2">0</span><span class="pname">玩家 2</span></div>
+  </div>
+
+  <div class="prompt">
+    <div class="ptype" id="ptype">中文 → 英文词块</div>
+    <div class="ptext" id="ptext">追溯到</div>
+    <div class="psub" id="psub"></div>
+  </div>
+
+  <div class="arena">
+    <div class="side a" id="sideA"></div>
+    <div class="side b" id="sideB"></div>
+  </div>
+
+  <div class="flash" id="flash"></div>
+</section>
+
+<!-- 结算 -->
+<section class="screen" id="result">
+  <div class="winner" id="winner">玩家 1 胜</div>
+  <div class="final">
+    <div class="fscore a"><div class="n">玩家 1</div><div class="v" id="f1">0</div></div>
+    <div class="vs">VS</div>
+    <div class="fscore b"><div class="n">玩家 2</div><div class="v" id="f2">0</div></div>
+  </div>
+  <div class="review" id="review"></div>
+  <div class="acts">
+    <button class="primary" id="againBtn">再来一局</button>
+    <button id="backBtn">换卡组</button>
+  </div>
+</section>
+
+<script src="data.js"></script>
+<script>
+(function () {
+  var DATA = window.BATTLE_DATA;
+  var TOTAL_Q = (function () {
+    var m = location.search.match(/[?&]q=(\d+)/);
+    var n = m ? parseInt(m[1], 10) : 12;
+    return Math.min(Math.max(n, 2), 30);
+  })();
+  var LIMIT = 8000, LETTERS = ["A", "B", "C", "D"];
+
+  var S = {
+    setId: DATA.sets.map(function (s) { return s.id; }),
+    qs: [], idx: 0,
+    score: { 1: 0, 2: 0 },
+    wrong: [],
+    muted: false,
+    locked: false,
+    timerId: null,
+    deadline: 0
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var setupEl = $("setup"), gameEl = $("game"), resultEl = $("result");
+  var sideA = $("sideA"), sideB = $("sideB");
+
+  /* ---------- 工具 ---------- */
+  function shuffle(a) {
+    a = a.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+  function pickSome(arr, n) { return shuffle(arr).slice(0, n); }
+
+  var STOP = ["to", "in", "of", "a", "an", "the", "be", "sb", "sth", "as", "on",
+              "for", "with", "doing", "do", "one", "s", "and", "from", "by"];
+
+  function toks(en) {
+    return en.toLowerCase().replace(/[^a-z' ]+/g, " ").split(/\s+/)
+      .filter(function (w) { return w && STOP.indexOf(w) === -1; });
+  }
+  function cnChars(zh) {
+    return (zh.match(/[\u4e00-\u9fa5]/g) || []);
+  }
+
+  /* 挑“长得像”的干扰项 */
+  function similarChunks(pool, target, key) {
+    var scored = pool.filter(function (c) { return c.en !== target.en; }).map(function (c) {
+      var sc = 0;
+      if (key === "en") {
+        var t1 = toks(target.en), t2 = toks(c.en);
+        t1.forEach(function (w) { if (t2.indexOf(w) > -1) sc += 3; });
+        if (target.en.charAt(0).toLowerCase() === c.en.charAt(0).toLowerCase()) sc += 1.5;
+        if (Math.abs(t1.length - t2.length) <= 1) sc += 0.5;
+      } else {
+        var a = cnChars(target.zh), b = cnChars(c.zh), hit = 0;
+        a.forEach(function (ch) { if (b.indexOf(ch) > -1) hit++; });
+        sc = hit * 1.2;
+        if (Math.abs(a.length - b.length) <= 2) sc += 0.5;
+      }
+      return { c: c, sc: sc };
+    });
+    scored.sort(function (x, y) { return y.sc - x.sc; });
+    var top = scored.slice(0, Math.max(6, 4)).map(function (x) { return x.c; });
+    return pickSome(top, 3);
+  }
+
+  function similarForms(allForms, self, targetPos, answer) {
+    var cands = [];
+    allForms.forEach(function (f) {
+      if (f === self) return;
+      f.chain.forEach(function (p) {
+        if (p[1] === answer) return;
+        var sc = 0;
+        if (p[0] === targetPos) sc += 2;
+        if (p[1].slice(-3) === answer.slice(-3)) sc += 3;
+        else if (p[1].slice(-2) === answer.slice(-2)) sc += 1.5;
+        cands.push({ w: p[1], sc: sc });
+      });
+    });
+    cands.sort(function (a, b) { return b.sc - a.sc; });
+    var seen = {}, out = [];
+    cands.slice(0, 10).forEach(function (x) {
+      if (!seen[x.w] && out.length < 3) { seen[x.w] = 1; out.push(x.w); }
+    });
+    cands.forEach(function (x) {
+      if (out.length < 3 && !seen[x.w]) { seen[x.w] = 1; out.push(x.w); }
+    });
+    return out;
+  }
+
+  function makeChunkQuestion(chunk, type, pool) {
+    var key = type === "zh2en" ? "en" : "zh";
+    var answer = chunk[key];
+    var opts = similarChunks(pool, chunk, key).map(function (c) { return c[key]; });
+    var all = shuffle([answer].concat(opts));
+    return {
+      type: type,
+      label: type === "zh2en" ? "中文 → 英文词块" : "英文 → 中文意思",
+      text: type === "zh2en" ? chunk.zh : chunk.en,
+      sub: "",
+      options: all,
+      answer: all.indexOf(answer),
+      ref: { zh: chunk.zh, en: chunk.en }
+    };
+  }
+
+  function makeFormQuestion(form, allForms) {
+    var t = 1 + Math.floor(Math.random() * (form.chain.length - 1));
+    var pos = form.chain[t][0], answer = form.chain[t][1];
+    var opts = similarForms(allForms, form, pos, answer);
+    var all = shuffle([answer].concat(opts));
+    return {
+      type: "form",
+      label: "词形 → 选正确形式",
+      text: form.root + "  →  ______",
+      sub: form.gloss + "｜需要 " + pos + " 形式",
+      options: all,
+      answer: all.indexOf(answer),
+      ref: { zh: form.gloss, en: form.root + " → " + answer }
+    };
+  }
+
+  function buildQuestions() {
+    var sets = DATA.sets.filter(function (s) { return S.setId.indexOf(s.id) > -1; });
+    var pool = [], forms = [];
+    sets.forEach(function (s) {
+      pool = pool.concat(s.chunks);
+      forms = forms.concat(s.forms);
+    });
+
+    var usedC = {}, usedF = {}, out = [];
+    for (var i = 0; i < TOTAL_Q; i++) {
+      var wantForm = Math.random() < 0.22 && forms.length;
+      if (wantForm) {
+        var freeF = forms.filter(function (f) { return !usedF[f.root]; });
+        if (!freeF.length) { usedF = {}; freeF = forms; }
+        var f = freeF[Math.floor(Math.random() * freeF.length)];
+        usedF[f.root] = 1;
+        out.push(makeFormQuestion(f, forms));
+      } else {
+        var freeC = pool.filter(function (c) { return !usedC[c.en]; });
+        if (!freeC.length) { usedC = {}; freeC = pool; }
+        var c = freeC[Math.floor(Math.random() * freeC.length)];
+        usedC[c.en] = 1;
+        var type = Math.random() < 0.62 ? "zh2en" : "en2zh";
+        out.push(makeChunkQuestion(c, type, pool));
+      }
+    }
+    return out;
+  }
+
+  /* ---------- 音效 ---------- */
+  var actx = null;
+  function tone(freq, dur, type, delay, vol) {
+    if (S.muted) return;
+    try {
+      if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+      var t0 = actx.currentTime + (delay || 0);
+      var o = actx.createOscillator(), g = actx.createGain();
+      o.type = type || "sine"; o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.16, t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(actx.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  function sndOk() { tone(720, 0.1); tone(1080, 0.14, "sine", 0.09); }
+  function sndNo() { tone(180, 0.18, "triangle"); }
+  function sndTick() { tone(1180, 0.05, "square", 0, 0.07); }
+  function sndEnd() { tone(520, 0.12); tone(660, 0.12, "sine", 0.12); tone(880, 0.2, "sine", 0.24); }
+
+  /* ---------- 页面切换 ---------- */
+  function show(el) {
+    [setupEl, gameEl, resultEl].forEach(function (x) { x.classList.remove("on"); });
+    el.classList.add("on");
+  }
+
+  /* ---------- 卡组选择 ---------- */
+  function renderSets() {
+    var box = $("sets");
+    box.innerHTML = "";
+    var all = document.createElement("button");
+    all.className = "setbtn sel";
+    all.dataset.set = "all";
+    all.innerHTML = "三张全上<small>60 词块 + 14 组词形</small>";
+    box.appendChild(all);
+    DATA.sets.forEach(function (s) {
+      var b = document.createElement("button");
+      b.className = "setbtn";
+      b.dataset.set = s.id;
+      b.innerHTML = s.short + "<small>" + s.chunks.length + " 词块</small>";
+      box.appendChild(b);
+    });
+    box.addEventListener("click", function (e) {
+      var b = e.target.closest(".setbtn");
+      if (!b) return;
+      [].forEach.call(box.children, function (x) { x.classList.remove("sel"); });
+      b.classList.add("sel");
+      var v = b.dataset.set;
+      S.setId = v === "all" ? DATA.sets.map(function (s) { return s.id; }) : [v];
+    });
+  }
+
+  /* ---------- 出题渲染 ---------- */
+  var qCorrect = { 1: false, 2: false }, qWrong = { 1: [], 2: [] };
+
+  function renderQuestion() {
+    var q = S.qs[S.idx];
+    $("qno").textContent = "第 " + (S.idx + 1) + " / " + S.qs.length + " 题";
+    $("ptype").textContent = q.label;
+    $("ptext").textContent = q.text;
+    $("psub").textContent = q.sub || "";
+
+    qCorrect = { 1: false, 2: false };
+    qWrong = { 1: [], 2: [] };
+    S.locked = false;
+
+    [sideA, sideB].forEach(function (side) {
+      side.innerHTML = "";
+      side.classList.remove("hold");
+      q.options.forEach(function (txt, i) {
+        var b = document.createElement("button");
+        b.className = "opt";
+        b.dataset.i = i;
+        b.innerHTML = '<span class="ltr">' + LETTERS[i] + '</span><span class="txt"></span>';
+        b.querySelector(".txt").textContent = txt;
+        side.appendChild(b);
+      });
+    });
+
+    startTimer();
+  }
+
+  function startTimer() {
+    clearInterval(S.timerId);
+    S.deadline = Date.now() + LIMIT;
+    S.lastSec = 8;
+    $("timer").classList.remove("low");
+    $("bar").style.width = "100%";
+    $("secs").textContent = "8s";
+    S.timerId = setInterval(function () {
+      var left = S.deadline - Date.now();
+      var pct = Math.max(0, left / LIMIT * 100);
+      var secs = Math.ceil(Math.max(0, left) / 1000);
+      $("bar").style.width = pct + "%";
+      $("secs").textContent = secs + "s";
+      if (pct < 32) $("timer").classList.add("low");
+      if (secs !== S.lastSec) {
+        S.lastSec = secs;
+        if (secs > 0 && secs <= 3 && !S.locked) sndTick();
+      }
+      if (left <= 0) {
+        clearInterval(S.timerId);
+        finishQuestion(null);
+      }
+    }, 60);
+  }
+
+  function flash(msg) {
+    var f = $("flash");
+    f.textContent = msg;
+    f.classList.add("on");
+    setTimeout(function () { f.classList.remove("on"); }, 1200);
+  }
+
+  /* ---------- 点击作答 ---------- */
+  function onPick(player, i) {
+    if (S.locked) return;
+    var q = S.qs[S.idx];
+    var side = player === 1 ? sideA : sideB;
+    var btn = side.querySelector('.opt[data-i="' + i + '"]');
+    if (!btn || btn.classList.contains("off") || btn.classList.contains("hit")) return;
+
+    if (i === q.answer) {
+      S.score[player] += 10;
+      qCorrect[player] = true;
+      updateScores();
+      btn.classList.add("hit");
+      finishQuestion(player);
+    } else {
+      S.score[player] = Math.max(0, S.score[player] - 5);
+      updateScores();
+      btn.classList.add("off");
+      qWrong[player].push(btn.querySelector(".txt").textContent);
+      sndNo();
+      flash("玩家 " + player + "  −5");
+    }
+  }
+
+  function finishQuestion(winner) {
+    S.locked = true;
+    clearInterval(S.timerId);
+    var q = S.qs[S.idx];
+    [sideA, sideB].forEach(function (side) {
+      side.classList.add("hold");
+      var b = side.querySelector('.opt[data-i="' + q.answer + '"]');
+      if (b) b.classList.add("hit");
+    });
+    if (winner) {
+      sndOk();
+      flash("玩家 " + winner + "  +10");
+    } else {
+      sndNo();
+      flash("无人答对｜答案 " + q.options[q.answer]);
+    }
+
+    // 记错题
+    [1, 2].forEach(function (p) {
+      if (!qCorrect[p]) S.wrong.push({ ref: q.ref, who: p, auto: !winner });
+    });
+
+    setTimeout(function () {
+      S.idx++;
+      if (S.idx >= S.qs.length) showResult();
+      else renderQuestion();
+    }, winner ? 1500 : 2100);
+  }
+
+  function updateScores() {
+    $("score1").textContent = S.score[1];
+    $("score2").textContent = S.score[2];
+  }
+
+  /* ---------- 结算 ---------- */
+  function showResult() {
+    sndEnd();
+    var a = S.score[1], b = S.score[2];
+    $("winner").textContent = a === b ? "平局" : (a > b ? "玩家 1 胜" : "玩家 2 胜");
+    $("f1").textContent = a;
+    $("f2").textContent = b;
+
+    var map = {}, order = [];
+    S.wrong.forEach(function (w) {
+      var k = w.ref.zh + "|" + w.ref.en;
+      if (!map[k]) { map[k] = { ref: w.ref, who: {} }; order.push(k); }
+      map[k].who[w.who] = true;
+    });
+
+    var box = $("review");
+    if (!order.length) {
+      box.innerHTML = '<h3>本局错题</h3><div class="none">两边全对，没有错题。</div>';
+    } else {
+      var html = '<h3>本局错题（可直接当默写清单）</h3><ul>';
+      order.forEach(function (k) {
+        var it = map[k];
+        var who = it.who[1] && it.who[2] ? "两人" : (it.who[1] ? "玩家 1" : "玩家 2");
+        html += '<li><span class="zh">' + it.ref.zh + '</span><span class="en">' +
+                it.ref.en + '</span><span class="who">' + who + '</span></li>';
+      });
+      html += "</ul>";
+      box.innerHTML = html;
+    }
+    show(resultEl);
+  }
+
+  /* ---------- 开始 ---------- */
+  function startGame() {
+    S.qs = buildQuestions();
+    S.idx = 0;
+    S.score = { 1: 0, 2: 0 };
+    S.wrong = [];
+    updateScores();
+    show(gameEl);
+    renderQuestion();
+  }
+
+  /* ---------- 事件 ---------- */
+  [sideA, sideB].forEach(function (side) {
+    side.addEventListener("pointerdown", function (e) {
+      var btn = e.target.closest(".opt");
+      if (!btn) return;
+      e.preventDefault();
+      onPick(side === sideA ? 1 : 2, Number(btn.dataset.i));
+    });
+  });
+
+  $("startBtn").addEventListener("click", startGame);
+  $("againBtn").addEventListener("click", startGame);
+  $("backBtn").addEventListener("click", function () { show(setupEl); });
+
+  $("muteBtn").addEventListener("click", function () {
+    S.muted = !S.muted;
+    this.textContent = S.muted ? "音效 · 关" : "音效 · 开";
+  });
+
+  $("fullBtn").addEventListener("click", function () {
+    if (!document.fullscreenElement) {
+      if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen();
+    } else if (document.exitFullscreen) {
+      document.exitFullscreen();
+    }
+  });
+
+  renderSets();
+})();
+</script>
+</body>
+</html>
