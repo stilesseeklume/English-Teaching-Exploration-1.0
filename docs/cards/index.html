@@ -7,104 +7,224 @@
 <style>
   :root { --paper:#F6F3EA; --ink:#1C1C1A; --muted:#8A8474; --line:#DCD8C9; --sage:#A9BEA0; }
   * { box-sizing:border-box; margin:0; padding:0; }
-  body { min-height:100vh; background:var(--paper); color:var(--ink);
+  html, body { min-height:100%; }
+  body { background:var(--paper); color:var(--ink);
     font-family:"Helvetica Neue",Arial,"PingFang SC",sans-serif;
-    display:flex; flex-direction:column; align-items:center; gap:22px; padding:36px 20px 40px; }
+    display:flex; flex-direction:column; align-items:center; gap:20px;
+    padding:34px 20px 56px; }
   .bar { width:min(96vw,1320px); display:flex; justify-content:space-between;
-    align-items:baseline; font-size:16px; letter-spacing:.2em; text-transform:uppercase; color:var(--muted); }
-  .stage { width:min(96vw,1320px); perspective:2400px; }
-  .flipper { position:relative; width:100%; aspect-ratio:3960/2744;
-    transform-style:preserve-3d; cursor:pointer;
-    transition:transform .72s cubic-bezier(.2,.72,.2,1); }
+    align-items:baseline; gap:16px; font-size:16px; letter-spacing:.2em;
+    text-transform:uppercase; color:var(--muted); }
+  .bar .right { letter-spacing:.06em; text-transform:none; font-size:15px; }
+
+  /* ---- 顶部工具条 ---- */
+  .tools { width:min(96vw,1320px); display:flex; align-items:center; gap:14px; flex-wrap:wrap;
+    padding-bottom:16px; border-bottom:1px solid var(--line); }
+  .search { flex:1 1 240px; min-width:180px; display:flex; align-items:center; gap:10px;
+    border:1px solid var(--line); background:#FFFDF8; border-radius:999px; padding:10px 18px; }
+  .search input { flex:1; border:0; outline:0; background:transparent; font:inherit;
+    font-size:16px; color:var(--ink); }
+  .search input::placeholder { color:#ABA596; }
+  .count { font-size:15px; color:var(--muted); letter-spacing:.04em; }
+
+  /* ---- 列表（卡片墙） ---- */
+  .grid { width:min(96vw,1320px); display:grid; gap:16px;
+    grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); }
+  .tile { position:relative; display:flex; flex-direction:column; justify-content:space-between;
+    min-height:132px; padding:20px 22px; border:1px solid var(--line); border-radius:10px;
+    background:#FFFDF8; cursor:pointer; text-align:left; font:inherit; color:var(--ink);
+    transition:transform .22s cubic-bezier(.2,.72,.2,1), box-shadow .22s, border-color .22s; }
+  .tile:hover { transform:translateY(-3px); border-color:#C3BFAE;
+    box-shadow:0 14px 26px rgba(60,55,40,.12); }
+  .tile .word { font-family:Georgia,"Times New Roman",serif; font-size:34px; line-height:1.1;
+    letter-spacing:.01em; }
+  .tile .idx { font-size:13px; color:var(--muted); letter-spacing:.14em; }
+  .tile .tag { position:absolute; top:16px; right:18px; font-size:12px; letter-spacing:.16em;
+    text-transform:uppercase; color:#B3AE9E; }
+  .empty { width:min(96vw,1320px); font-size:17px; color:var(--muted); padding:28px 0; }
+  .groupTitle { grid-column:1/-1; font-size:14px; letter-spacing:.22em; text-transform:uppercase;
+    color:#B3AE9E; margin:10px 0 -4px; }
+
+  /* ---- 单卡（翻转） ---- */
+  .detail { width:min(96vw,1320px); display:none; flex-direction:column; gap:18px; }
+  .detail.on { display:flex; }
+  .grid.off, .tools.off { display:none; }
+  .backBtn { align-self:flex-start; font:inherit; font-size:15px; letter-spacing:.04em;
+    padding:8px 18px; border-radius:999px; border:1px solid var(--line);
+    background:transparent; color:#55564B; cursor:pointer; transition:.2s; }
+  .backBtn:hover { border-color:#B9B5A4; color:var(--ink); }
+  .stage { width:100%; perspective:2400px; }
+  .flipper { position:relative; width:100%; aspect-ratio:3960/2744; transform-style:preserve-3d;
+    cursor:pointer; transition:transform .72s cubic-bezier(.2,.72,.2,1); }
   .flipper.flipped { transform:rotateY(180deg); }
   .face { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden;
     border-radius:6px; overflow:hidden; background:#FFFDF8;
     box-shadow:0 18px 34px rgba(60,55,40,.16); }
   .face img { width:100%; height:100%; object-fit:fill; display:block; }
   .face.back { transform:rotateY(180deg); }
-  .hint { width:min(96vw,1320px); display:flex; justify-content:space-between;
-    align-items:center; gap:16px; font-size:17px; color:var(--muted); }
+  .hint { width:100%; display:flex; justify-content:space-between; align-items:center;
+    gap:16px; font-size:17px; color:var(--muted); flex-wrap:wrap; }
   .tip { display:flex; align-items:center; gap:10px; }
-  .dot { width:8px; height:8px; border-radius:50%; background:var(--sage); }
-  .thumbs { width:min(96vw,1320px); display:flex; flex-wrap:wrap; gap:12px;
-    padding-top:6px; border-top:1px solid var(--line); }
-  .thumb { margin-top:12px; font:inherit; font-size:16px; padding:8px 18px; border-radius:999px;
-    border:1px solid var(--line); background:transparent; color:#55564B; cursor:pointer;
-    letter-spacing:.04em; transition:.2s; }
-  .thumb:hover { border-color:#B9B5A4; color:var(--ink); }
-  .thumb.on { background:#2F4A32; border-color:#2F4A32; color:var(--paper); }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--sage); flex:none; }
+  .nav { display:flex; align-items:center; gap:10px; }
+  .navBtn { font:inherit; font-size:16px; padding:8px 20px; border-radius:999px;
+    border:1px solid var(--line); background:transparent; color:#55564B; cursor:pointer; transition:.2s; }
+  .navBtn:hover { border-color:#B9B5A4; color:var(--ink); }
+
   @media (max-width:640px) {
-    body { padding:22px 14px 30px; gap:18px; }
-    .bar { font-size:13px; } .hint { font-size:15px; flex-direction:column; align-items:flex-start; }
+    body { padding:22px 14px 40px; gap:16px; }
+    .bar { font-size:13px; } .hint { font-size:15px; }
+    .tile { min-height:112px; padding:16px 18px; }
+    .tile .word { font-size:28px; }
   }
 </style>
 </head>
 <body>
-  <div class="bar"><span>Word Cards</span><span id="meta">1 / 2</span></div>
+  <div class="bar">
+    <span>Word Cards</span>
+    <span class="right" id="meta">—</span>
+  </div>
 
-  <div class="stage">
-    <div class="flipper" id="flipper" tabindex="0" role="button" aria-label="click to flip">
-      <div class="face front"><img id="imgFront" alt=""></div>
-      <div class="face back"><img id="imgBack" alt=""></div>
+  <div class="tools" id="tools">
+    <label class="search">
+      <input id="q" type="search" placeholder="搜索单词 / search…" autocomplete="off" spellcheck="false">
+    </label>
+    <span class="count" id="count"></span>
+  </div>
+
+  <div class="grid" id="grid"></div>
+
+  <div class="detail" id="detail">
+    <button class="backBtn" id="backBtn">← 全部单词</button>
+    <div class="stage">
+      <div class="flipper" id="flipper" tabindex="0" role="button" aria-label="click to flip">
+        <div class="face front"><img id="imgFront" alt=""></div>
+        <div class="face back"><img id="imgBack" alt=""></div>
+      </div>
+    </div>
+    <div class="hint">
+      <div class="tip"><span class="dot"></span><span id="tip"></span></div>
+      <div class="nav">
+        <button class="navBtn" id="prevBtn">← 上一个</button>
+        <button class="navBtn" id="nextBtn">下一个 →</button>
+      </div>
     </div>
   </div>
 
-  <div class="hint">
-    <div class="tip"><span class="dot"></span><span id="tip">Click the card to see all senses · Space also works · ← → switch words</span></div>
-  </div>
-
-  <div class="thumbs" id="thumbs"></div>
-
 <script>
 /* ===== 词表：新增卡片只改这里 =====
-   1. 把两站图放进 img/（如 shortage.png 和 shortage-back.png）
-   2. 下面数组里加一行 { word:"shortage", front:"img/shortage.png", back:"img/shortage-back.png" } */
+   1. 正反两张图放进 img/（如 shortage.png、shortage-back.png）
+   2. 数组里加一行：{ word:"shortage", front:"img/shortage.png", back:"img/shortage-back.png" }
+   列表会自动按字母排序、可搜索，无需改别的地方。 */
 const CARDS = [
   { word: "post",   front: "img/post.png",   back: "img/post-back.png" },
   { word: "demand", front: "img/demand.png", back: "img/demand-back.png" }
 ];
 
+const grid = document.getElementById("grid");
+const tools = document.getElementById("tools");
+const detail = document.getElementById("detail");
 const flipper = document.getElementById("flipper");
 const imgFront = document.getElementById("imgFront");
 const imgBack = document.getElementById("imgBack");
 const meta = document.getElementById("meta");
 const tip = document.getElementById("tip");
-const thumbs = document.getElementById("thumbs");
+const countEl = document.getElementById("count");
+const qEl = document.getElementById("q");
 
-let index = 0, flipped = false;
+const list = CARDS.slice().sort((a, b) => a.word.localeCompare(b.word));
+let current = null;   // 当前大卡在 list 中的下标
+let flipped = false;
 
-function render() {
-  const c = CARDS[index];
+function pad(n) { return String(n).padStart(2, "0"); }
+
+/* ---------- 列表 ---------- */
+function renderGrid() {
+  const kw = qEl.value.trim().toLowerCase();
+  const shown = list.filter(c => c.word.toLowerCase().includes(kw));
+  grid.innerHTML = "";
+  if (!shown.length) {
+    const p = document.createElement("p");
+    p.className = "empty";
+    p.textContent = kw ? `没有找到「${qEl.value.trim()}」` : "还没有单词卡";
+    grid.appendChild(p);
+  }
+  shown.forEach(c => {
+    const b = document.createElement("button");
+    b.className = "tile";
+    b.innerHTML = `<span class="tag">${c.word[0].toUpperCase()}</span>` +
+                  `<span class="word">${c.word}</span>` +
+                  `<span class="idx">${pad(list.indexOf(c) + 1)} / ${pad(list.length)}</span>`;
+    b.onclick = () => openWord(c.word);
+    grid.appendChild(b);
+  });
+  countEl.textContent = kw ? `${shown.length} 个结果 · 共 ${list.length} 张` : `共 ${list.length} 张卡`;
+  meta.textContent = `${pad(list.length)} CARDS`;
+}
+
+/* ---------- 大卡 ---------- */
+function openWord(word) {
+  const i = list.findIndex(c => c.word === word);
+  if (i < 0) return;
+  current = i; flipped = false;
+  flipper.classList.remove("flipped");
+  paintDetail();
+  tools.classList.add("off"); grid.classList.add("off"); detail.classList.add("on");
+  history.replaceState(null, "", "#" + word);
+  window.scrollTo(0, 0);
+}
+
+function paintDetail() {
+  const c = list[current];
   imgFront.src = c.front; imgBack.src = c.back;
   imgFront.alt = c.word + " card front"; imgBack.alt = c.word + " card back";
-  meta.textContent = (index + 1) + " / " + CARDS.length;
+  meta.textContent = `${pad(current + 1)} / ${pad(list.length)} · ${c.word.toUpperCase()}`;
   tip.textContent = flipped ? "Click again to go back to the front"
                             : "Click the card to see all senses · Space also works · ← → switch words";
-  [...thumbs.children].forEach((b, i) => b.classList.toggle("on", i === index));
   document.title = "Word Cards · " + c.word;
 }
 
-function flip() { flipped = !flipped; flipper.classList.toggle("flipped", flipped); render(); }
-function go(i) { index = (i + CARDS.length) % CARDS.length; flipped = false;
-  flipper.classList.remove("flipped"); render(); }
+function closeDetail() {
+  detail.classList.remove("on"); tools.classList.remove("off"); grid.classList.remove("off");
+  history.replaceState(null, "", location.pathname);
+  document.title = "Word Cards";
+  renderGrid();
+}
 
-CARDS.forEach((c, i) => {
-  const b = document.createElement("button");
-  b.className = "thumb"; b.textContent = c.word;
-  b.onclick = e => { e.stopPropagation(); go(i); };
-  thumbs.appendChild(b);
-});
+function flip() { flipped = !flipped; flipper.classList.toggle("flipped", flipped); paintDetail(); }
+function step(d) {
+  if (current === null) return;
+  openWord(list[(current + d + list.length) % list.length].word);
+}
 
+/* ---------- 交互 ---------- */
 flipper.addEventListener("click", flip);
 flipper.addEventListener("keydown", e => {
   if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); }
 });
+document.getElementById("backBtn").onclick = closeDetail;
+document.getElementById("prevBtn").onclick = () => step(-1);
+document.getElementById("nextBtn").onclick = () => step(1);
+qEl.addEventListener("input", renderGrid);
+
 document.addEventListener("keydown", e => {
-  if (e.key === "ArrowRight") go(index + 1);
-  if (e.key === "ArrowLeft") go(index - 1);
+  if (document.activeElement === qEl) {
+    if (e.key === "Escape") { qEl.value = ""; renderGrid(); qEl.blur(); }
+    return;
+  }
+  if (detail.classList.contains("on")) {
+    if (e.key === "ArrowRight") step(1);
+    if (e.key === "ArrowLeft") step(-1);
+    if (e.key === "Escape") closeDetail();
+  } else if (e.key === "/") {
+    e.preventDefault(); qEl.focus();
+  }
 });
 
-render();
+/* ---------- 打开时若带 #word 直接进大卡 ---------- */
+renderGrid();
+const hash = decodeURIComponent(location.hash.slice(1));
+if (hash && list.some(c => c.word === hash)) openWord(hash);
 </script>
 </body>
 </html>
