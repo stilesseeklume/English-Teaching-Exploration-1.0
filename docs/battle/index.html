@@ -448,7 +448,7 @@
   }
 
   /* ---------- 出题渲染 ---------- */
-  var qCorrect = { 1: false, 2: false }, qWrong = { 1: [], 2: [] };
+  var qWrong = { 1: [], 2: [] };
 
   function renderQuestion() {
     var q = S.qs[S.idx];
@@ -457,7 +457,6 @@
     $("ptext").textContent = q.text;
     $("psub").textContent = q.sub || "";
 
-    qCorrect = { 1: false, 2: false };
     qWrong = { 1: [], 2: [] };
     S.locked = false;
 
@@ -519,7 +518,6 @@
 
     if (i === q.answer) {
       S.score[player] += 10;
-      qCorrect[player] = true;
       updateScores();
       btn.classList.add("hit");
       finishQuestion(player);
@@ -550,9 +548,13 @@
       flash("无人答对｜答案 " + q.options[q.answer]);
     }
 
-    // 记错题
+    // 记错题：点错才算错；全场无人答对则两边都记
     [1, 2].forEach(function (p) {
-      if (!qCorrect[p]) S.wrong.push({ ref: q.ref, who: p, auto: !winner });
+      if (winner) {
+        if (qWrong[p].length) S.wrong.push({ ref: q.ref, who: p, auto: false });
+      } else {
+        S.wrong.push({ ref: q.ref, who: p, auto: true });
+      }
     });
 
     setTimeout(function () {
