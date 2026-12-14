@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Word Cards</title>
+<style>
+  :root { --paper:#F6F3EA; --ink:#1C1C1A; --muted:#8A8474; --line:#DCD8C9; --sage:#A9BEA0; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { min-height:100vh; background:var(--paper); color:var(--ink);
+    font-family:"Helvetica Neue",Arial,"PingFang SC",sans-serif;
+    display:flex; flex-direction:column; align-items:center; gap:22px; padding:36px 20px 40px; }
+  .bar { width:min(96vw,1320px); display:flex; justify-content:space-between;
+    align-items:baseline; font-size:16px; letter-spacing:.2em; text-transform:uppercase; color:var(--muted); }
+  .stage { width:min(96vw,1320px); perspective:2400px; }
+  .flipper { position:relative; width:100%; aspect-ratio:3960/2744;
+    transform-style:preserve-3d; cursor:pointer;
+    transition:transform .72s cubic-bezier(.2,.72,.2,1); }
+  .flipper.flipped { transform:rotateY(180deg); }
+  .face { position:absolute; inset:0; backface-visibility:hidden; -webkit-backface-visibility:hidden;
+    border-radius:6px; overflow:hidden; background:#FFFDF8;
+    box-shadow:0 18px 34px rgba(60,55,40,.16); }
+  .face img { width:100%; height:100%; object-fit:fill; display:block; }
+  .face.back { transform:rotateY(180deg); }
+  .hint { width:min(96vw,1320px); display:flex; justify-content:space-between;
+    align-items:center; gap:16px; font-size:17px; color:var(--muted); }
+  .tip { display:flex; align-items:center; gap:10px; }
+  .dot { width:8px; height:8px; border-radius:50%; background:var(--sage); }
+  .thumbs { width:min(96vw,1320px); display:flex; flex-wrap:wrap; gap:12px;
+    padding-top:6px; border-top:1px solid var(--line); }
+  .thumb { margin-top:12px; font:inherit; font-size:16px; padding:8px 18px; border-radius:999px;
+    border:1px solid var(--line); background:transparent; color:#55564B; cursor:pointer;
+    letter-spacing:.04em; transition:.2s; }
+  .thumb:hover { border-color:#B9B5A4; color:var(--ink); }
+  .thumb.on { background:#2F4A32; border-color:#2F4A32; color:var(--paper); }
+  @media (max-width:640px) {
+    body { padding:22px 14px 30px; gap:18px; }
+    .bar { font-size:13px; } .hint { font-size:15px; flex-direction:column; align-items:flex-start; }
+  }
+</style>
+</head>
+<body>
+  <div class="bar"><span>Word Cards</span><span id="meta">1 / 2</span></div>
+
+  <div class="stage">
+    <div class="flipper" id="flipper" tabindex="0" role="button" aria-label="click to flip">
+      <div class="face front"><img id="imgFront" alt=""></div>
+      <div class="face back"><img id="imgBack" alt=""></div>
+    </div>
+  </div>
+
+  <div class="hint">
+    <div class="tip"><span class="dot"></span><span id="tip">Click the card to see all senses · Space also works · ← → switch words</span></div>
+  </div>
+
+  <div class="thumbs" id="thumbs"></div>
+
+<script>
+/* ===== 词表：新增卡片只改这里 =====
+   1. 把两站图放进 img/（如 shortage.png 和 shortage-back.png）
+   2. 下面数组里加一行 { word:"shortage", front:"img/shortage.png", back:"img/shortage-back.png" } */
+const CARDS = [
+  { word: "post",   front: "img/post.png",   back: "img/post-back.png" },
+  { word: "demand", front: "img/demand.png", back: "img/demand-back.png" }
+];
+
+const flipper = document.getElementById("flipper");
+const imgFront = document.getElementById("imgFront");
+const imgBack = document.getElementById("imgBack");
+const meta = document.getElementById("meta");
+const tip = document.getElementById("tip");
+const thumbs = document.getElementById("thumbs");
+
+let index = 0, flipped = false;
+
+function render() {
+  const c = CARDS[index];
+  imgFront.src = c.front; imgBack.src = c.back;
+  imgFront.alt = c.word + " card front"; imgBack.alt = c.word + " card back";
+  meta.textContent = (index + 1) + " / " + CARDS.length;
+  tip.textContent = flipped ? "Click again to go back to the front"
+                            : "Click the card to see all senses · Space also works · ← → switch words";
+  [...thumbs.children].forEach((b, i) => b.classList.toggle("on", i === index));
+  document.title = "Word Cards · " + c.word;
+}
+
+function flip() { flipped = !flipped; flipper.classList.toggle("flipped", flipped); render(); }
+function go(i) { index = (i + CARDS.length) % CARDS.length; flipped = false;
+  flipper.classList.remove("flipped"); render(); }
+
+CARDS.forEach((c, i) => {
+  const b = document.createElement("button");
+  b.className = "thumb"; b.textContent = c.word;
+  b.onclick = e => { e.stopPropagation(); go(i); };
+  thumbs.appendChild(b);
+});
+
+flipper.addEventListener("click", flip);
+flipper.addEventListener("keydown", e => {
+  if (e.key === " " || e.key === "Enter") { e.preventDefault(); flip(); }
+});
+document.addEventListener("keydown", e => {
+  if (e.key === "ArrowRight") go(index + 1);
+  if (e.key === "ArrowLeft") go(index - 1);
+});
+
+render();
+</script>
+</body>
+</html>
