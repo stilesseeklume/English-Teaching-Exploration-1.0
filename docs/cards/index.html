@@ -54,6 +54,23 @@
     background:transparent; color:#55564B; cursor:pointer; transition:.2s; }
   .backBtn:hover { border-color:#B9B5A4; color:var(--ink); }
   .stage { width:100%; perspective:2400px; }
+  /* 中文释义浮层 */
+  .detail { position:relative; }
+  .zh { position:absolute; inset:-8px; display:flex; align-items:center; justify-content:center;
+    padding:28px 32px; background:rgba(246,243,234,.975); border-radius:10px; opacity:0;
+    pointer-events:none; transition:opacity .32s ease; }
+  .zh.on { opacity:1; pointer-events:auto; }
+  .zhInner { width:100%; max-width:1180px; }
+  .zhHead { font-size:14px; letter-spacing:.22em; text-transform:uppercase; color:#B3AE9E;
+    margin-bottom:16px; }
+  .zhGrp { display:flex; gap:16px; align-items:baseline; margin:12px 0; }
+  .zhPos { font-family:Georgia,serif; font-style:italic; color:#2F4A32; min-width:38px;
+    font-size:clamp(18px,1.6vw,26px); }
+  .zhInner ol { list-style:none; counter-reset:zh; }
+  .zhInner li { counter-increment:zh; font-size:clamp(19px,2vw,32px); line-height:1.5;
+    color:#22221D; }
+  .zhInner li::before { content: counter(zh) ". "; color:#8A8474; font-family:Georgia,serif;
+    font-size:.82em; margin-right:6px; }
   .flipper { position:relative; width:100%; aspect-ratio:16/9; transform-style:preserve-3d;
     cursor:pointer; transition:transform .72s cubic-bezier(.2,.72,.2,1); }
   .flipper.flipped { transform:rotateY(180deg); }
@@ -96,6 +113,7 @@
 
   <div class="detail" id="detail">
     <button class="backBtn" id="backBtn">← 全部单词</button>
+    <div class="zh" id="zhLayer"><div class="zhInner" id="zhInner"></div></div>
     <div class="stage">
       <div class="flipper" id="flipper" tabindex="0" role="button" aria-label="click to flip">
         <div class="face front"><img id="imgFront" alt=""></div>
@@ -105,6 +123,7 @@
     <div class="hint">
       <div class="tip"><span class="dot"></span><span id="tip"></span></div>
       <div class="nav">
+        <button class="navBtn" id="zhBtn">中文释义</button>
         <button class="navBtn" id="prevBtn">← 上一个</button>
         <button class="navBtn" id="nextBtn">下一个 →</button>
       </div>
@@ -178,6 +197,7 @@ function openWord(word) {
 
 function paintDetail() {
   const c = list[current];
+  zhLayer.classList.remove("on");
   imgFront.src = c.front; imgBack.src = c.back;
   imgFront.alt = c.word + " card front"; imgBack.alt = c.word + " card back";
   meta.textContent = `${pad(current + 1)} / ${pad(list.length)} · ${c.word.toUpperCase()}`;
@@ -217,11 +237,103 @@ document.addEventListener("keydown", e => {
   if (detail.classList.contains("on")) {
     if (e.key === "ArrowRight") step(1);
     if (e.key === "ArrowLeft") step(-1);
-    if (e.key === "Escape") closeDetail();
+    if (e.key === "z" || e.key === "Z") { toggleZh(); return; }
+    if (e.key === "Escape") {
+      if (zhLayer.classList.contains("on")) toggleZh(false); else closeDetail();
+    }
   } else if (e.key === "/") {
     e.preventDefault(); qEl.focus();
   }
 });
+
+const ZH = {
+  "post": [
+    [
+      "n",
+      [
+        "（信件、包裹的）邮件；邮政",
+        "职位；岗位",
+        "柱子；门柱"
+      ]
+    ],
+    [
+      "v",
+      [
+        "邮寄；寄出",
+        "（在网上）发布"
+      ]
+    ]
+  ],
+  "demand": [
+    [
+      "n",
+      [
+        "坚决的要求",
+        "（繁重的）要求；负担",
+        "需求；需求量"
+      ]
+    ],
+    [
+      "v",
+      [
+        "强烈要求",
+        "需要；耗费"
+      ]
+    ]
+  ],
+  "legacy": [
+    [
+      "n",
+      [
+        "遗产；遗赠财物",
+        "历史遗留；遗留影响",
+        "老旧的系统；遗留系统"
+      ]
+    ],
+    [
+      "adj",
+      [
+        "（软件/系统）老式的、仍在沿用的"
+      ]
+    ]
+  ],
+  "heritage": [
+    [
+      "n",
+      [
+        "文化遗产（传统、语言、建筑）",
+        "（家族、地区的）传承与背景"
+      ]
+    ],
+    [
+      "adj",
+      [
+        "文化遗产类的（如遗产中心）"
+      ]
+    ]
+  ]
+};
+const zhLayer = document.getElementById("zhLayer");
+const zhInner = document.getElementById("zhInner");
+const zhBtn = document.getElementById("zhBtn");
+
+function zhHtml(word) {
+  const groups = ZH[word] || [];
+  const rows = groups.map(([pos, items]) =>
+    `<div class="zhGrp"><span class="zhPos">${pos}</span><ol>` +
+    items.map(t => `<li>${t}</li>`).join("") + "</ol></div>").join("");
+  return `<div class="zhHead">${word} · 中文释义</div>${rows}`;
+}
+
+function toggleZh(force) {
+  if (current === null) return;
+  const on = force === undefined ? !zhLayer.classList.contains("on") : force;
+  if (on) zhInner.innerHTML = zhHtml(list[current].word);
+  zhLayer.classList.toggle("on", on);
+}
+
+zhBtn.onclick = e => { e.stopPropagation(); toggleZh(); };
+zhLayer.onclick = () => toggleZh(false);
 
 /* ---------- 打开时若带 #word 直接进大卡 ---------- */
 renderGrid();
